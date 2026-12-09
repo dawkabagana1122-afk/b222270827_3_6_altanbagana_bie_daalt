@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Хувийн санхүү хөтлөгч</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #2b5876; background: linear-gradient(135deg, #2b5876, #4e4376);
+    font: 12px "Segoe UI", system-ui, -apple-system, sans-serif; color: #000;
+  }
+  /* ---------- Windows цонх ---------- */
+  .window { background: #f0f0f0; border: 1px solid #6b7b8c; box-shadow: 0 12px 40px rgba(0,0,0,.45); position: relative; }
+  .titlebar { height: 32px; background: #fff; display: flex; align-items: center; padding-left: 10px; user-select: none; }
+  .titlebar .ico { width: 16px; height: 16px; margin-right: 8px; }
+  .titlebar .t { flex: 1; font-size: 12px; }
+  .titlebar .wb { width: 46px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #333; }
+  .titlebar .wb:hover { background: #e5e5e5; }
+  .titlebar .wb.x:hover { background: #e81123; color: #fff; }
+  .client { position: relative; }
+
+  /* ---------- Удирдлагууд ---------- */
+  button.btn {
+    font: inherit; height: 30px; padding: 0 12px; background: #e1e1e1; border: 1px solid #adadad; cursor: pointer;
+  }
+  button.btn:hover { background: #e5f1fb; border-color: #0078d7; }
+  button.btn:active { background: #cce4f7; }
+  button.flat { border: none; color: #fff; }
+  button.flat:hover { filter: brightness(1.12); border: none; }
+  input[type=text], input[type=number], input[type=date], select {
+    font: inherit; height: 25px; border: 1px solid #7a7a7a; background: #fff; padding: 0 4px;
+  }
+  input:focus, select:focus { outline: none; border-color: #0078d7; }
+  fieldset { border: 1px solid #d5dfe5; border-radius: 3px; margin: 0; padding: 6px 10px 10px; }
+  legend { padding: 0 3px; color: #000; }
+  label { user-select: none; }
+
+  /* ---------- Үндсэн цонх ---------- */
+  #main { width: 1000px; transform-origin: center; }
+  .header { position: absolute; left: 0; top: 0; right: 0; height: 50px; background: #264653; color: #fff;
+            font-size: 20px; font-weight: 700; padding: 9px 12px; }
+  .tool { position: absolute; top: 61px; left: 12px; display: flex; align-items: center; gap: 4px; }
+  .tool .lbl { margin: 0 4px 0 0; }
+  .tool .sp { width: 8px; }
+  .month { width: 150px; height: 27px; border: 1px solid #7a7a7a; background: #fff; display: flex; align-items: center; padding: 0 6px; }
+  .month span { flex: 1; }
+  .month input { width: 18px; border: none; padding: 0; height: 20px; opacity: 0; position: absolute; }
+  .grid { position: absolute; left: 12px; top: 102px; width: 640px; height: 400px; background: #fff; border: 1px solid #a0a0a0; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th { position: sticky; top: 0; background: #fff; font-weight: 400; text-align: left; padding: 4px 6px;
+       border-right: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; white-space: nowrap; }
+  td { padding: 3px 6px; border-right: 1px solid #ececec; border-bottom: 1px solid #ececec; white-space: nowrap; height: 24px; cursor: default; }
+  td.amt { text-align: right; }
+  tr.extra td { background: #f3e5f5; }
+  tr.sel td { background: #0078d7 !important; color: #fff !important; }
+  .right { position: absolute; left: 665px; width: 323px; }
+  #grpSummary { top: 56px; height: 208px; }
+  #grpSummary .row { margin: 7px 5px; }
+  .big { font-size: 15px; }
+  #grpChart { top: 270px; height: 232px; display: flex; flex-direction: column; }
+  #grpChart canvas { flex: 1; background: #fff; width: 100%; min-height: 0; }
+  .bottom { position: absolute; left: 12px; top: 515px; display: flex; gap: 10px; align-items: center; }
+  .bottom button { height: 38px; }
+  #lblCount { color: dimgray; margin-left: 12px; }
+  .green { color: green; } .red { color: firebrick; } .purple { color: #7b1fa2; } .gray { color: dimgray; }
+
+  /* ---------- Харилцах цонхнууд ---------- */
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.08); }
+  .hidden { display: none !important; }
+  #dlgTx { width: 386px; }
+  #dlgTx .client { height: 370px; }
+  #dlgTx .f { position: absolute; left: 20px; display: flex; align-items: center; }
+  #dlgTx .f > span:first-child { width: 100px; }
+  #dlgTx .f input, #dlgTx .f select { width: 240px; }
+  #dlgCmp { width: 900px; max-width: 96vw; }
+  #dlgCmp .client { height: 760px; max-height: 88vh; padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+  #dlgCmp canvas { width: 100%; height: 100%; display: block; background: #fff; }
+  .msg .client { padding: 22px 22px 0; min-width: 320px; max-width: 460px; }
+  .msg .body { display: flex; gap: 14px; align-items: flex-start; white-space: pre-line; font-size: 13px; padding-bottom: 22px; }
+  .msg .icon { font-size: 26px; line-height: 1; }
+  .msg .foot { background: #f0f0f0; margin: 0 -22px; padding: 10px 12px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #dfdfdf; }
+  .msg .foot button { min-width: 80px; }
+  .msg { background: #fff; }
+  .note { position: fixed; bottom: 8px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.7); font-size: 12px; }
+  .note a { color: #fff; cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<!-- ================= Үндсэн цонх (MainForm) ================= -->
+<div class="window" id="main">
+  <div class="titlebar">
+    <svg class="ico" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#264653"/><path d="M3 12l3-4 3 2 4-6" stroke="#ffca28" stroke-width="2" fill="none"/></svg>
+    <span class="t">Хувийн санхүү хөтлөгч</span>
+    <span class="wb">─</span><span class="wb">☐</span><span class="wb x">✕</span>
+  </div>
+  <div class="client" style="height:570px">
+    <div class="header">Миний санхүү</div>
+
+    <div class="tool">
+      <span class="lbl">Сар:</span>
+      <button class="btn" id="btnPrev" style="width:34px">&lt;</button>
+      <div class="month"><span id="monthText"></span>▾</div>
+      <button class="btn" id="btnNext" style="width:34px">&gt;</button>
+      <span class="sp"></span>
+      <span class="lbl">Төрөл:</span>
+      <select id="cmbType" style="width:110px"><option>Бүгд</option><option>Орлого</option><option>Зарлага</option></select>
+      <span class="sp"></span>
+      <span class="lbl">Хайх:</span>
+      <input type="text" id="txtSearch" placeholder="ангилал эсвэл тайлбар" style="width:150px">
+    </div>
+
+    <div class="grid">
+      <table>
+        <thead><tr><th style="width:95px">Огноо</th><th style="width:80px">Төрөл</th><th style="width:120px">Ангилал</th><th style="width:110px;text-align:right">Дүн</th><th>Тайлбар</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <fieldset class="right" id="grpSummary">
+      <legend>Энэ сарын дүн</legend>
+      <div class="row big green" id="lblIncome"></div>
+      <div class="row big red" id="lblExpense"></div>
+      <div class="row big" id="lblBalance" style="font-weight:700"></div>
+      <div class="row gray" id="lblTotal"></div>
+      <div class="row purple" id="lblExtra"></div>
+      <div class="row" id="lblChange" style="font-weight:700"></div>
+    </fieldset>
+
+    <fieldset class="right" id="grpChart">
+      <legend>Зарлага ангиллаар</legend>
+      <canvas id="pie"></canvas>
+    </fieldset>
+
+    <div class="bottom">
+      <button class="btn flat" id="btnAdd" style="width:120px;background:#2e7d32">+ Нэмэх</button>
+      <button class="btn flat" id="btnExtra" style="width:150px;background:#7b1fa2">★ Нэмэлт</button>
+      <button class="btn" id="btnEdit" style="width:120px">Засах</button>
+      <button class="btn" id="btnDelete" style="width:120px;color:firebrick">Устгах</button>
+      <button class="btn flat" id="btnCompare" style="width:150px;background:#264653">📊 Харьцуулалт</button>
+      <span id="lblCount"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Гүйлгээ нэмэх / засах (TransactionForm) ================= -->
+<div class="overlay hidden" id="ovTx">
+  <div class="window" id="dlgTx">
+    <div class="titlebar"><span class="t" id="txTitle">Гүйлгээ нэмэх</span><span class="wb x" data-close>✕</span></div>
+    <div class="client">
+      <fieldset style="position:absolute;left:20px;top:8px;width:340px;height:62px">
+        <legend>Төрөл</legend>
+        <label class="green" style="margin:0 60px 0 10px"><input type="radio" name="tp" id="rbIncome"> Орлого</label>
+        <label class="red"><input type="radio" name="tp" id="rbExpense"> Зарлага</label>
+      </fieldset>
+      <div class="f" style="top:85px"><span>Огноо:</span><input type="date" id="dtpDate"></div>
+      <div class="f" style="top:125px"><span>Ангилал:</span><input type="text" id="cmbCategory" list="cats"><datalist id="cats"></datalist></div>
+      <div class="f" style="top:165px"><span>Дүн (₮):</span><input type="number" id="nudAmount" min="0" step="1000"></div>
+      <div class="f" style="top:205px;align-items:flex-start"><span>Тайлбар:</span><textarea id="txtNote" maxlength="100" style="width:240px;height:60px;font:inherit;border:1px solid #7a7a7a;resize:none"></textarea></div>
+      <label class="purple" style="position:absolute;left:120px;top:278px"><input type="checkbox" id="chkExtra"> ★ Нэмэлт (төлөвлөгдөөгүй) зардал</label>
+      <button class="btn flat" id="btnSave" style="position:absolute;left:120px;top:315px;width:115px;height:36px;background:#2e7d32">Хадгалах</button>
+      <button class="btn" data-close style="position:absolute;left:245px;top:315px;width:115px;height:36px">Болих</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Харьцуулалт (CompareForm) ================= -->
+<div class="overlay hidden" id="ovCmp">
+  <div class="window" id="dlgCmp">
+    <div class="titlebar"><span class="t">Сарын харьцуулалт</span><span class="wb x" data-close>✕</span></div>
+    <div class="client">
+      <div id="cmpTitle" style="font-size:19px;font-weight:700"></div>
+      <div id="cmpInfo" style="font-size:13px;font-weight:700"></div>
+      <div id="cmpExtra" class="purple"></div>
+      <fieldset style="flex:1.1;min-height:0;display:flex;flex-direction:column"><legend>Сар бүрийн орлого, зарлага (мянган ₮)</legend><canvas id="trend"></canvas></fieldset>
+      <div id="cmpTop" style="font-size:13px;font-weight:700;color:darkred;margin-top:4px"></div>
+      <fieldset style="flex:1;min-height:0;display:flex;flex-direction:column"><legend>Ангиллаар: өмнөх сартай харьцуулахад</legend><canvas id="cats2"></canvas></fieldset>
+      <div style="text-align:right;padding-top:6px"><button class="btn" data-close style="width:120px;height:36px">Хаах</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MessageBox ================= -->
+<div class="overlay hidden" id="ovMsg">
+  <div class="window msg">
+    <div class="titlebar"><span class="t" id="msgTitle"></span><span class="wb x" id="msgX">✕</span></div>
+    <div class="client">
+      <div class="body"><span class="icon" id="msgIcon"></span><span id="msgText"></span></div>
+      <div class="foot" id="msgFoot"></div>
+    </div>
+  </div>
+</div>
+
+<div class="note">Бие даалт — WinForms апп-ын browser хувилбар · өгөгдөл энэ browser-т хадгалагдана · <a id="reset">жишээ өгөгдөл сэргээх</a></div>
+
+<script>
+// ================== Өгөгдөл (Transaction, FinanceManager) ==================
+const IncomeCategories = ["Цалин", "Урамшуулал", "Бусад"];
+const ExpenseCategories = ["Хоол хүнс", "Өдрийн хоол", "Бензин", "Зогсоол", "СӨХ", "Цахилгаан",
+                           "Ус, дулаан", "Интернет", "Утас", "GPS", "Ахуйн зардал", "Хувцас", "Бусад"];
+const ExtraCategories = ["Хобби", "Хувцас", "Бэлэг", "Эмнэлэг", "Засвар", "Аялал", "Бусад"];
+const KEY = "moneytracker-data-v2";   // өгөгдөл шинэчлэгдсэн тул шинэ түлхүүр
+
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const TODAY = iso(new Date());
+const money = v => Math.round(v).toLocaleString("en-US") + "₮";
+const k = v => Math.round(v / 1000).toLocaleString("en-US") + "k";
+const shift = (y, m, n) => { const d = new Date(y, m - 1 + n, 1); return [d.getFullYear(), d.getMonth() + 1]; };
+const typeName = t => t.type === "Income" ? "Орлого" : (t.isExtra ? "★ Нэмэлт" : "Зарлага");
+
+let items = [];
+
+function load() {
+  try { items = JSON.parse(localStorage.getItem(KEY)); } catch { items = null; }
+  if (!Array.isArray(items)) { sampleData(); save(); }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(items)); }
+
+function sampleData() {
+  items = [];
+  const now = new Date(), Y = now.getFullYear(), M = now.getMonth() + 1;
+  const add = (y, m, day, type, cat, amount, note, extra = false) => {
+    let date = `${y}-${pad(m)}-${pad(day)}`;
+    if (date > TODAY) date = TODAY;
+    items.push({ id: items.length + 1, date, type, category: cat, amount, note, isExtra: extra });
+  };
+  const cats = ["Хоол хүнс", "Өдрийн хоол", "Бензин", "Зогсоол", "СӨХ", "Цахилгаан", "Ус, дулаан", "Интернет", "Утас", "Ахуйн зардал"];
+  const days = [9, 14, 12, 20, 10, 10, 10, 6, 4, 18];
+  const amounts = [[420,430,460,440,430],[180,190,200,190,185],[260,280,270,250,270],[20,25,20,30,20],[45,45,45,45,45],
+                   [30,30,32,35,38],[35,35,35,40,45],[90,90,90,90,90],[20,20,20,20,20],[140,150,130,160,140]];
+  for (let i = 0; i < 5; i++) {
+    const [y, m] = shift(Y, M, i - 5);
+    add(y, m, 5, "Income", "Цалин", 3000000, "Сарын цалин");
+    cats.forEach((c, j) => add(y, m, days[j], "Expense", c, amounts[j][i] * 1000, ""));
+  }
+  const E = "Expense";
+  add(Y, M, 5, "Income", "Цалин", 3000000, "Сарын цалин");
+  [[2,120000],[9,110000],[16,105000],[23,115000]].forEach(([d,a]) => add(Y, M, d, E, "Хоол хүнс", a, "Дэлгүүр"));
+  [[3,80000],[11,75000],[19,70000],[27,75000]].forEach(([d,a]) => add(Y, M, d, E, "Бензин", a, "Машины бензин"));
+  add(Y, M, 4, E, "Утас", 20000, "Утасны төлбөр");
+  add(Y, M, 6, E, "Интернет", 90000, "Univision");
+  [7, 14, 21, 28].forEach(d => add(Y, M, d, E, "Өдрийн хоол", 50000, "Өдрийн цай"));
+  add(Y, M, 8, E, "Ахуйн зардал", 80000, "");
+  add(Y, M, 22, E, "Ахуйн зардал", 70000, "");
+  add(Y, M, 10, E, "СӨХ", 45000, "Байрны СӨХ");
+  add(Y, M, 10, E, "Цахилгаан", 40000, "Тог");
+  add(Y, M, 10, E, "Ус, дулаан", 50000, "");
+  add(Y, M, 15, E, "Зогсоол", 12000, "");
+  add(Y, M, 29, E, "Зогсоол", 13000, "");
+  add(Y, M, 12, E, "GPS", 225000, "Машины GPS");
+}
+
+function getMonth(y, m, type = null, search = "") {
+  const pre = `${y}-${pad(m)}`;
+  let r = items.filter(t => t.date.startsWith(pre));
+  if (type) r = r.filter(t => t.type === type);
+  const s = search.trim().toLowerCase();
+  if (s) r = r.filter(t => (t.category || "").toLowerCase().includes(s) || (t.note || "").toLowerCase().includes(s));
+  return r.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+}
+const sum = a => a.reduce((s, t) => s + t.amount, 0);
+const totalIncome = (y, m) => sum(getMonth(y, m, "Income"));
+const totalExpense = (y, m) => sum(getMonth(y, m, "Expense"));
+const totalExtra = (y, m) => sum(getMonth(y, m, "Expense").filter(t => t.isExtra));
+const totalBalance = () => items.reduce((s, t) => s + (t.type === "Income" ? t.amount : -t.amount), 0);
+
+function expenseByCategory(y, m) {
+  const g = {};
+  getMonth(y, m, "Expense").forEach(t => g[t.category] = (g[t.category] || 0) + t.amount);
+  return Object.entries(g).sort((a, b) => b[1] - a[1]);
+}
+function lastMonths(y, m, count) {
+  const out = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const [yy, mm] = shift(y, m, -i);
+    const exp = totalExpense(yy, mm), ex = totalExtra(yy, mm);
+    out.push({ year: yy, month: mm, income: totalIncome(yy, mm), expense: exp, extra: ex, regular: exp - ex });
+  }
+  return out;
+}
+function averageBefore(y, m, count) {
+  const [py, pm] = shift(y, m, -1);
+  const ms = lastMonths(py, pm, count).filter(x => x.income > 0 || x.expense > 0);
+  if (!ms.length) return { income: 0, expense: 0 };
+  return { income: Math.round(ms.reduce((s, x) => s + x.income, 0) / ms.length),
+           expense: Math.round(ms.reduce((s, x) => s + x.expense, 0) / ms.length) };
+}
+function compareCategories(y, m) {
+  const [py, pm] = shift(y, m, -1);
+  const now = getMonth(y, m, "Expense"), before = getMonth(py, pm, "Expense");
+  const names = [...new Set([...now.map(t => t.category), ...before.map(t => t.category)])];
+  return names.map(c => {
+    const cur = sum(now.filter(t => t.category === c)), prev = sum(before.filter(t => t.category === c));
+    return { category: c, current: cur, previous: prev, diff: cur - prev, isExtra: now.some(t => t.category === c && t.isExtra) };
+  }).sort((a, b) => b.diff - a.diff);
+}
+const percent = (before, now) => before === 0 ? null : Math.round((now - before) / before * 100);
+
+// ================== MessageBox ==================
+function messageBox(text, title = "Мэдээлэл", buttons = ["OK"], icon = "ℹ️") {
+  return new Promise(res => {
+    msgTitle.textContent = title; msgText.textContent = text; msgIcon.textContent = icon;
+    msgFoot.innerHTML = "";
+    buttons.forEach((b, i) => {
+      const el = document.createElement("button");
+      el.className = "btn"; el.textContent = b;
+      el.onclick = () => { ovMsg.classList.add("hidden"); res(b); };
+      msgFoot.appendChild(el);
+      if (i === 0) setTimeout(() => el.focus(), 0);
+    });
+    msgX.onclick = () => { ovMsg.classList.add("hidden"); res(null); };
+    ovMsg.classList.remove("hidden");
+  });
+}
+
+// ================== Үндсэн цонх ==================
+const $ = id => document.getElementById(id);
+let selYear, selMonth, selectedId = null;
+{ const d = new Date(); selYear = d.getFullYear(); selMonth = d.getMonth() + 1; }
+
+function refresh() {
+  $("monthText").textContent = `${selYear} оны ${pad(selMonth)} сар`;
+  const type = [null, "Income", "Expense"][$("cmbType").selectedIndex];
+  const list = getMonth(selYear, selMonth, type, $("txtSearch").value);
+  if (!list.some(t => t.id === selectedId)) selectedId = list.length ? list[0].id : null;
+
+  $("rows").innerHTML = list.map(t => {
+    const inc = t.type === "Income";
+    return `<tr data-id="${t.id}" class="${t.isExtra ? "extra" : ""} ${t.id === selectedId ? "sel" : ""}">
+      <td>${t.date}</td><td>${typeName(t)}</td><td>${esc(t.category)}</td>
+      <td class="amt ${inc ? "green" : "red"}">${inc ? "+" : "-"}${money(t.amount)}</td><td>${esc(t.note || "")}</td></tr>`;
+  }).join("");
+
+  const income = totalIncome(selYear, selMonth), expense = totalExpense(selYear, selMonth), bal = income - expense;
+  $("lblIncome").textContent = "Орлого:   " + money(income);
+  $("lblExpense").textContent = "Зарлага:  " + money(expense);
+  $("lblBalance").textContent = "Үлдэгдэл: " + money(bal);
+  $("lblBalance").style.color = bal >= 0 ? "green" : "firebrick";
+  $("lblTotal").textContent = "Нийт хуримтлал: " + money(totalBalance());
+  const extra = totalExtra(selYear, selMonth);
+  $("lblExtra").textContent = extra > 0 ? `★ Үүнээс нэмэлт: ${money(extra)}, тогтмол: ${money(expense - extra)}` : "";
+
+  const [py, pm] = shift(selYear, selMonth, -1);
+  const p = percent(totalExpense(py, pm), expense);
+  const ch = $("lblChange");
+  if (p === null) ch.textContent = "";
+  else if (p > 0) { ch.textContent = `▲ Зарлага өмнөх сараас ${p}% өссөн`; ch.style.color = "firebrick"; }
+  else { ch.textContent = `▼ Зарлага өмнөх сараас ${-p}% буурсан`; ch.style.color = "green"; }
+
+  $("lblCount").textContent = list.length + " гүйлгээ";
+  drawPie();
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+$("rows").addEventListener("click", e => {
+  const tr = e.target.closest("tr"); if (!tr) return;
+  selectedId = +tr.dataset.id;
+  document.querySelectorAll("#rows tr").forEach(r => r.classList.toggle("sel", r === tr));
+});
+$("rows").addEventListener("dblclick", e => { if (e.target.closest("tr")) editSelected(); });
+$("btnPrev").onclick = () => { [selYear, selMonth] = shift(selYear, selMonth, -1); refresh(); };
+$("btnNext").onclick = () => { [selYear, selMonth] = shift(selYear, selMonth, 1); refresh(); };
+$("cmbType").onchange = refresh;
+$("txtSearch").oninput = refresh;
+$("btnAdd").onclick = () => openTx(null, false);
+$("btnExtra").onclick = () => openTx(null, true);
+$("btnEdit").onclick = editSelected;
+$("btnDelete").onclick = async () => {
+  const t = items.find(x => x.id === selectedId);
+  if (!t) return messageBox("Устгах гүйлгээгээ сонгоно уу.");
+  const r = await messageBox(`${t.date} ${t.category} ${money(t.amount)}\n\nЭнэ гүйлгээг устгах уу?`, "Устгах", ["Yes", "No"], "❓");
+  if (r === "Yes") { items = items.filter(x => x !== t); save(); refresh(); }
+};
+$("btnCompare").onclick = openCompare;
+$("reset").onclick = async () => {
+  const r = await messageBox("Бүх өгөгдлийг устгаад жишээ өгөгдлөө сэргээх үү?", "Сэргээх", ["Yes", "No"], "⚠️");
+  if (r === "Yes") { sampleData(); save(); refresh(); }
+};
+function editSelected() {
+  const t = items.find(x => x.id === selectedId);
+  if (!t) return messageBox("Засах гүйлгээгээ сонгоно уу.");
+  openTx(t, t.isExtra);
+}
+
+// ================== Канвас туслах ==================
+function setup(canvas) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.font = '12px "Segoe UI", system-ui, sans-serif';
+  g.textBaseline = "top";
+  return [g, w, h];
+}
+const chartColors = ["#ef5350", "#42a5f5", "#ffa726", "#66bb6a", "#ab47bc", "#26c6da", "#ffca28", "#8d6e63"];
+
+// ---- Дугуй график (MainForm.pnlChart_Paint) ----
+function drawPie() {
+  const [g, W, H] = setup($("pie"));
+  const data = expenseByCategory(selYear, selMonth);
+  const total = data.reduce((s, x) => s + x[1], 0);
+  if (!total) { g.fillStyle = "gray"; g.fillText("Энэ сард зарлага алга", 10, 10); return; }
+  const size = Math.min(W / 2 - 10, H - 20);
+  if (size < 20) return;
+  const cx = 10 + size / 2, cy = 10 + size / 2;
+  let start = -Math.PI / 2;
+  data.forEach(([, v], i) => {
+    const sweep = v / total * Math.PI * 2;
+    g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, size / 2, start, start + sweep); g.closePath();
+    g.fillStyle = chartColors[i % chartColors.length]; g.fill();
+    g.strokeStyle = "#fff"; g.lineWidth = 1; g.stroke();
+    start += sweep;
+  });
+  let x = 10 + size + 15, y = 6;
+  const rowH = Math.min(22, (H - 8) / data.length);
+  data.forEach(([name, v], i) => {
+    g.fillStyle = chartColors[i % chartColors.length]; g.fillRect(x, y + 2, 11, 11);
+    g.fillStyle = "#000"; g.fillText(`${name} ${Math.round(v / total * 100)}%`, x + 16, y);
+    y += rowH;
+  });
+}
+
+// ================== Гүйлгээний цонх ==================
+let editId = 0;
+function fillCategories() {
+  const list = $("rbIncome").checked ? IncomeCategories : $("chkExtra").checked ? ExtraCategories : ExpenseCategories;
+  $("cats").innerHTML = list.map(c => `<option value="${c}">`).join("");
+  $("cmbCategory").value = list[0];
+}
+function openTx(t, extra) {
+  editId = t ? t.id : 0;
+  $("txTitle").textContent = t ? "Гүйлгээ засах" : extra ? "★ Нэмэлт зардал" : "Гүйлгээ нэмэх";
+  $("dtpDate").value = t ? t.date : TODAY;
+  $("dtpDate").max = TODAY;
+  $("rbIncome").checked = t ? t.type === "Income" : false;
+  $("rbExpense").checked = !$("rbIncome").checked;
+  $("chkExtra").checked = extra;
+  $("rbIncome").disabled = extra;
+  fillCategories();
+  if (t) $("cmbCategory").value = t.category;
+  $("nudAmount").value = t ? t.amount : 0;
+  $("txtNote").value = t ? (t.note || "") : "";
+  $("ovTx").classList.remove("hidden");
+  $("nudAmount").focus(); $("nudAmount").select();
+}
+$("rbIncome").onchange = $("rbExpense").onchange = fillCategories;
+$("chkExtra").onchange = () => {
+  if ($("chkExtra").checked) $("rbExpense").checked = true;
+  $("rbIncome").disabled = $("chkExtra").checked;
+  fillCategories();
+};
+$("btnSave").onclick = async () => {
+  const amount = Number($("nudAmount").value);
+  if (!(amount > 0)) { await messageBox("Дүнгээ оруулна уу!", "Анхаар", ["OK"], "⚠️"); return $("nudAmount").focus(); }
+  const cat = $("cmbCategory").value.trim();
+  if (!cat) return messageBox("Ангилал сонгоно уу!", "Анхаар", ["OK"], "⚠️");
+  const date = $("dtpDate").value;
+  if (!date) return messageBox("Огноо оруулна уу!", "Анхаар", ["OK"], "⚠️");
+  if (date > TODAY) return messageBox("Ирээдүйн огноо оруулж болохгүй.", "Анхаар", ["OK"], "⚠️");
+  const t = { date, type: $("rbIncome").checked ? "Income" : "Expense", category: cat, amount,
+              note: $("txtNote").value.trim(), isExtra: $("chkExtra").checked && $("rbExpense").checked };
+  if (editId) Object.assign(items.find(x => x.id === editId), t);
+  else {
+    t.id = items.length ? Math.max(...items.map(x => x.id)) + 1 : 1;
+    items.push(t);
+    selectedId = t.id;
+    [selYear, selMonth] = [+date.slice(0, 4), +date.slice(5, 7)];   // нэмсэн сар руугаа шилжинэ
+  }
+  save();
+  $("ovTx").classList.add("hidden");
+  refresh();
+};
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".overlay").classList.add("hidden"));
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") document.querySelectorAll(".overlay:not(.hidden)").forEach(o => o.id !== "ovMsg" && o.classList.add("hidden"));
+  if (e.key === "Enter" && !$("ovTx").classList.contains("hidden") && $("ovMsg").classList.contains("hidden")
+      && e.target.tagName !== "TEXTAREA") $("btnSave").click();
+});
+
+// ================== Харьцуулалтын цонх ==================
+const MonthCount = 6;
+const incomeColor = "rgb(68,114,196)", expenseColor = "rgb(237,125,49)", extraColor = "rgb(123,31,162)";
+
+function openCompare() {
+  $("ovCmp").classList.remove("hidden");
+  $("cmpTitle").textContent = `${selYear} оны ${selMonth} сарын харьцуулалт`;
+  const [py, pm] = shift(selYear, selMonth, -1);
+  const now = totalExpense(selYear, selMonth), before = totalExpense(py, pm);
+  const avg = averageBefore(selYear, selMonth, MonthCount - 1);
+  const diff = now - before, p = percent(before, now);
+  let text;
+  if (before === 0) text = "Өмнөх сард зарлага бүртгэгдээгүй байна.";
+  else if (diff > 0) text = `▲ Энэ сарын зарлага өмнөх сараас ${money(diff)} (${p}%) ӨССӨН.`;
+  else if (diff < 0) text = `▼ Энэ сарын зарлага өмнөх сараас ${money(-diff)} (${-p}%) БУУРСАН.`;
+  else text = "Зарлага өмнөх сартай ижил байна.";
+  if (avg.expense > 0) {
+    const d = now - avg.expense;
+    text += d > 0 ? `   Дунджаас ${money(d)} их.` : `   Дунджаас ${money(-d)} бага.`;
+  }
+  $("cmpInfo").textContent = text;
+  $("cmpInfo").style.color = diff > 0 ? "firebrick" : "seagreen";
+
+  const exNow = totalExtra(selYear, selMonth), exBefore = totalExtra(py, pm);
+  if (exNow > 0 || exBefore > 0) {
+    const rNow = now - exNow, rBefore = before - exBefore, rp = percent(rBefore, rNow);
+    let t = exNow > 0 ? `★ Үүнээс нэмэлт зардал ${money(exNow)}. ` : "";
+    if (rp !== null)
+      t += rp > 0 ? `Нэмэлтийг хасвал тогтмол зарлага ${rp}% өссөн (${money(rBefore)} → ${money(rNow)}).`
+         : rp < 0 ? `Нэмэлтийг хасвал тогтмол зарлага ${-rp}% буурсан (${money(rBefore)} → ${money(rNow)}).`
+         : "Нэмэлтийг хасвал тогтмол зарлага өөрчлөгдөөгүй.";
+    $("cmpExtra").textContent = t;
+  } else $("cmpExtra").textContent = "Энэ сард нэмэлт зардал алга.";
+
+  const ch = compareCategories(selYear, selMonth);
+  $("cmpTop").textContent = ch.length && ch[0].diff > 0
+    ? `Хамгийн их өссөн: ${ch[0].isExtra ? "★ " : ""}${ch[0].category} (+${money(ch[0].diff)})`
+    : "Өмнөх сараас өссөн зарлага алга 👍";
+  drawTrend(); drawCats();
+}
+
+function niceStep(raw) {
+  let pow = 1;
+  while (pow * 10 <= raw) pow *= 10;
+  for (const m of [1, 2, 2.5, 5, 10]) if (pow * m >= raw) return pow * m;
+  return pow * 10;
+}
+function centerText(g, s, x, y) { g.fillText(s, x - g.measureText(s).width / 2, y); }
+
+// ---- Сарын шугаман график ----
+function drawTrend() {
+  const [g, W, H] = setup($("trend"));
+  const data = lastMonths(selYear, selMonth, MonthCount), avg = averageBefore(selYear, selMonth, MonthCount - 1);
+  const max = Math.max(...data.map(x => Math.max(x.income, x.expense)), avg.income, avg.expense);
+  if (!max) { g.fillStyle = "gray"; g.fillText("Өгөгдөл алга", 10, 10); return; }
+  const left = 70, right = 40, top = 45, bottom = 50, w = W - left - right, h = H - top - bottom;
+  if (w < 50 || h < 50) return;
+  const step = niceStep(max * 1.1 / 4), yMax = step * 4;
+  const Y = v => top + h - v / yMax * h;
+
+  // тайлбар
+  const names = ["Орлого", "Зарлага", "Дундаж", "★ Нэмэлт"], cols = [incomeColor, expenseColor, "gray", extraColor];
+  let tot = names.reduce((s, n) => s + 45 + g.measureText(n).width, 0), lx = left + w / 2 - tot / 2;
+  names.forEach((n, i) => {
+    g.strokeStyle = cols[i]; g.lineWidth = i === 1 ? 4 : 2.5; g.setLineDash(i === 2 ? [6, 4] : i === 3 ? [2, 3] : []);
+    g.beginPath(); g.moveTo(lx, 19); g.lineTo(lx + 25, 19); g.stroke();
+    g.fillStyle = "dimgray"; g.fillText(n, lx + 30, 12);
+    lx += 45 + g.measureText(n).width;
+  });
+  g.setLineDash([]);
+
+  // тор
+  for (let i = 0; i <= 4; i++) {
+    const y = top + h - h * i / 4;
+    g.strokeStyle = "gainsboro"; g.lineWidth = 1; g.beginPath(); g.moveTo(left, y + .5); g.lineTo(left + w, y + .5); g.stroke();
+    const s = i === 0 ? "0" : k(step * i);
+    g.fillStyle = "gray"; g.fillText(s, left - g.measureText(s).width - 6, y - 7);
+  }
+
+  const inset = 30;   // эхний/сүүлийн цэг тэнхлэгт наалдахгүй
+  const dx = data.length > 1 ? (w - 2 * inset) / (data.length - 1) : 0;
+  const X = i => data.length > 1 ? left + inset + i * dx : left + w / 2;
+
+  // дундаж
+  [[avg.expense, expenseColor], [avg.income, incomeColor]].forEach(([v, c]) => {
+    if (v <= 0) return;
+    g.strokeStyle = c; g.globalAlpha = .6; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+    g.beginPath(); g.moveTo(left, Y(v)); g.lineTo(left + w, Y(v)); g.stroke();
+    g.setLineDash([]); g.globalAlpha = 1;
+  });
+  // шугамууд
+  [["income", incomeColor, 2.5], ["expense", expenseColor, 4]].forEach(([f, c, lw]) => {
+    g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = "round"; g.beginPath();
+    data.forEach((d, i) => i ? g.lineTo(X(i), Y(d[f])) : g.moveTo(X(i), Y(d[f])));
+    g.stroke();
+  });
+
+  data.forEach((d, i) => {
+    const x = X(i), selected = i === data.length - 1;
+    g.fillStyle = incomeColor; g.beginPath(); g.arc(x, Y(d.income), 4, 0, 7); g.fill();
+    g.fillStyle = expenseColor; g.beginPath(); g.arc(x, Y(d.expense), 5, 0, 7); g.fill();
+    if (d.income) { g.fillStyle = incomeColor; centerText(g, k(d.income), x, Y(d.income) - 22); }
+    if (d.expense) {
+      g.fillStyle = expenseColor;
+      if (d.extra > 0) g.fillText(k(d.expense), x + 9, Y(d.expense) - 7);   // нэмэлт байвал баруун талд
+      else centerText(g, k(d.expense), x, Y(d.expense) + 8);
+    }
+
+    if (d.extra > 0) {
+      const ry = Y(d.regular);
+      g.strokeStyle = extraColor; g.lineWidth = 2; g.setLineDash([2, 3]);
+      g.beginPath(); g.moveTo(x, ry); g.lineTo(x, Y(d.expense)); g.stroke(); g.setLineDash([]);
+      g.fillStyle = extraColor; g.beginPath(); g.arc(x, ry, 4, 0, 7); g.fill();
+      const s = "★ +" + k(d.extra), tw = g.measureText(s).width;
+      g.fillText(s, x - tw - 8, (ry + Y(d.expense)) / 2 - 7);   // цэгийн зүүн талд
+    }
+
+    g.fillStyle = "#000";
+    g.font = (selected ? "bold " : "") + '12px "Segoe UI", system-ui, sans-serif';
+    centerText(g, `${d.year}-${pad(d.month)}`, x, top + h + 6);
+    g.font = '12px "Segoe UI", system-ui, sans-serif';
+
+    if (i > 0) {
+      const pc = percent(data[i - 1].expense, d.expense);
+      if (pc) { g.fillStyle = pc > 0 ? "firebrick" : "seagreen"; centerText(g, pc > 0 ? `▲${pc}%` : `▼${-pc}%`, x, top + h + 26); }
+    }
+  });
+}
+
+// ---- Ангиллын харьцуулалт ----
+function drawCats() {
+  const [g, W, H] = setup($("cats2"));
+  const list = compareCategories(selYear, selMonth);
+  if (!list.length) { g.fillStyle = "gray"; g.fillText("Зарлага алга", 10, 10); return; }
+  g.fillStyle = "silver"; g.fillRect(10, 8, 12, 12); g.fillStyle = "#000"; g.fillText("Өмнөх сар", 26, 6);
+  g.fillStyle = "indianred"; g.fillRect(120, 8, 12, 12); g.fillStyle = "#000"; g.fillText("Энэ сар", 136, 6);
+  const nameW = 130, textW = 170, barMax = W - nameW - textW - 30;
+  if (barMax < 30) return;
+  const max = Math.max(...list.map(c => Math.max(c.current, c.previous)));
+  const rowH = Math.max(18, Math.min(34, (H - 36) / list.length));
+  const bp = rowH * .3, bn = rowH * .4, ty = (rowH - 13) / 2;
+  let y = 32;
+  list.forEach(c => {
+    g.fillStyle = c.isExtra ? extraColor : "#000";
+    g.fillText((c.isExtra ? "★ " : "") + c.category, 10, y + ty);
+    const col = c.diff > 0 ? "firebrick" : "seagreen", by = y + (rowH - bp - bn - 2) / 2;
+    g.fillStyle = "silver"; g.fillRect(nameW, by, c.previous / max * barMax, bp);
+    g.fillStyle = col; g.fillRect(nameW, by + bp + 2, c.current / max * barMax, bn);
+    const s = c.diff > 0 ? "▲ +" + money(c.diff) : c.diff < 0 ? "▼ -" + money(-c.diff) : "өөрчлөлтгүй";
+    g.fillStyle = c.diff === 0 ? "gray" : col;
+    g.font = 'bold 12px "Segoe UI", system-ui, sans-serif'; g.fillText(s, W - textW, y + ty);
+    g.font = '12px "Segoe UI", system-ui, sans-serif';
+    y += rowH;
+  });
+}
+
+window.addEventListener("resize", () => {
+  drawPie();
+  if (!$("ovCmp").classList.contains("hidden")) { drawTrend(); drawCats(); }
+});
+
+// Дэлгэц жижиг бол цонхыг багтааж томруулна/жижигрүүлнэ
+function fit() {
+  const s = Math.min(1, (innerWidth - 20) / 1002, (innerHeight - 40) / 604);
+  $("main").style.transform = s < 1 ? `scale(${s})` : "";
+}
+window.addEventListener("resize", fit);
+
+load(); fit(); refresh();
+</script>
+</body>
+</html>
